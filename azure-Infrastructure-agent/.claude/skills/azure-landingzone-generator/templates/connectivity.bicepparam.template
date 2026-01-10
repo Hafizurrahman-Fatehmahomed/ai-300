@@ -1,0 +1,139 @@
+using './connectivity.bicep'
+
+// ============================================================================
+// AZURE LANDING ZONE - CONNECTIVITY HUB PARAMETERS
+// ============================================================================
+// Customer: {{customerCode}}
+// Environment: {{environment}} (d=dev, t=test, a=acceptance, p=production)
+// Region: {{region}}
+// Generated: {{timestamp}}
+// ============================================================================
+
+// BASIC CONFIGURATION
+param location = '{{azureRegion}}'
+param regio = '{{region}}'
+param omgeving = '{{environment}}'
+param klantCode = '{{customerCode}}'
+
+// VIRTUAL NETWORK SETTINGS
+param vnetSettings = {
+  addressPrefixes: ['{{hubAddressSpace}}']
+  subnets: [
+    {
+      function: 'GatewaySubnet'
+      addressPrefix: '{{gatewaySubnetPrefix}}'
+    }
+    {
+      function: '{{firewallSubnetName}}'
+      addressPrefix: '{{firewallSubnetPrefix}}'
+    }
+    {
+      function: 'Management'
+      addressPrefix: '{{managementSubnetPrefix}}'
+    }
+  ]
+  dnsServers: []  // Leave empty for Azure DNS or specify custom DNS servers
+}
+
+// VPN GATEWAY SETTINGS (if vpnGateway = true)
+param vpnSettings = {
+  sku: 'VpnGw2AZ'                    // VpnGw1AZ, VpnGw2AZ, VpnGw3AZ
+  Generation: 'Generation2'           // Generation1 or Generation2
+  activeActive: true                  // true for high availability
+  enableBgp: false                    // Enable BGP for dynamic routing
+  pipVolgnummer: '01'                 // Public IP sequence number
+  gatewayZone: ['1', '2', '3']       // Availability zones
+}
+
+param vpnGateway = {{deployVpnGateway}}
+
+// EXPRESSROUTE SETTINGS (if expressRouteGateway = true)
+param expressRouteSettings = {
+  sku: 'ErGw3AZ'                     // ErGw1AZ, ErGw2AZ, ErGw3AZ
+  tier: 'Standard'                    // Standard, Premium
+  family: 'MeteredData'               // MeteredData, UnlimitedData
+  zones: ['1', '2', '3']
+}
+
+param expressRouteGateway = {{deployExpressRouteGateway}}
+
+// AZURE FIREWALL SETTINGS (if azureFirewall = true)
+param azureFirewallSettings = {
+  sku: 'Premium'                      // Standard, Premium
+  threatIntelMode: 'Alert'            // Off, Alert, Deny
+  zones: ['1', '2', '3']
+  enableDnsProxy: true
+}
+
+param azureFirewall = {{deployAzureFirewall}}
+
+// FORTIGATE NVA SETTINGS (if nvaType = 'fortigate')
+param fortigateSettings = {
+  vmSize: 'Standard_F4s_v2'
+  version: '7.4.1'
+  licenseType: 'BYOL'                 // BYOL or PAYG
+  adminUsername: 'azureadmin'
+  zone: '1'
+  acceleratedNetworking: true
+  publicIpForManagement: true
+}
+
+// NETWORK SECURITY GROUP RULES
+param securityRules = [
+  {
+    name: 'Allow_Inbound_Management'
+    properties: {
+      protocol: 'TCP'
+      sourcePortRange: '*'
+      destinationPortRanges: ['443', '22', '3389']
+      sourceAddressPrefixes: [
+        '{{managementIpRange}}'       // Your management IP range
+      ]
+      destinationAddressPrefix: '{{managementSubnetPrefix}}'
+      access: 'Allow'
+      priority: 1000
+      direction: 'Inbound'
+    }
+  }
+  {
+    name: 'DenyAllInbound'
+    properties: {
+      protocol: '*'
+      sourcePortRange: '*'
+      destinationPortRange: '*'
+      sourceAddressPrefix: '*'
+      destinationAddressPrefix: '*'
+      access: 'Deny'
+      priority: 4096
+      direction: 'Inbound'
+    }
+  }
+]
+
+// VNET PEERING SETTINGS
+param allowVirtualNetworkAccess = true
+param allowForwardedTraffic = true
+param pAllowGatewayTransit = true     // Hub allows spokes to use its gateway
+param pUseRemoteGateways = false      // Hub doesn't use remote gateways
+param doNotVerifyRemoteGateways = true
+
+// SPOKE PEERINGS (populated after spokes are deployed)
+param peerings = [
+  // Example:
+  // {
+  //   name: 'identity'
+  //   id: '/subscriptions/<sub-id>/resourceGroups/<rg>/providers/Microsoft.Network/virtualNetworks/<vnet-name>'
+  //   remoteVirtualNetworkAddressSpace: ['10.1.0.0/16']
+  // }
+]
+
+// TAGS
+param tags = {
+  Environment: '{{environmentName}}'
+  CostCenter: '{{costCenter}}'
+  Owner: '{{owner}}'
+  ManagedBy: 'Bicep'
+  Workload: 'connectivity'
+  Criticality: 'High'
+  Compliance: '{{complianceFramework}}'
+}

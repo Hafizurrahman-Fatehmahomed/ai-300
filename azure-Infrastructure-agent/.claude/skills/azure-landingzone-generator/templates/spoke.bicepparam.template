@@ -1,0 +1,124 @@
+using './{{subscriptionType}}.bicep'
+
+// ============================================================================
+// AZURE LANDING ZONE - {{subscriptionTypeName}} SPOKE PARAMETERS
+// ============================================================================
+// Customer: {{customerCode}}
+// Environment: {{environment}} (d=dev, t=test, a=acceptance, p=production)
+// Region: {{region}}
+// Subscription Type: {{subscriptionType}}
+// Generated: {{timestamp}}
+// ============================================================================
+
+// BASIC CONFIGURATION
+param location = '{{azureRegion}}'
+param regio = '{{region}}'
+param omgeving = '{{environment}}'
+param klantCode = '{{customerCode}}'
+param workload = '{{subscriptionType}}'
+
+// VIRTUAL NETWORK SETTINGS
+param vnetSettings = {
+  addressPrefixes: ['{{spokeAddressSpace}}']
+  subnets: [
+    {{#subnets}}
+    {
+      function: '{{function}}'
+      addressPrefix: '{{addressPrefix}}'
+      {{#serviceEndpoints}}
+      serviceEndpoints: [{{.}}]
+      {{/serviceEndpoints}}
+      {{#privateEndpointNetworkPolicies}}
+      privateEndpointNetworkPolicies: '{{.}}'
+      {{/privateEndpointNetworkPolicies}}
+    }{{^last}},{{/last}}
+    {{/subnets}}
+  ]
+  dnsServers: ['{{dnsServer1}}', '{{dnsServer2}}']  // AADDS or custom DNS
+}
+
+// HUB CONNECTIVITY DATA
+param hubData = {
+  resourceGroupName: '{{hubResourceGroupName}}'
+  vnetName: '{{hubVnetName}}'
+  subscriptionId: '{{hubSubscriptionId}}'
+  networkId: '/subscriptions/{{hubSubscriptionId}}/resourceGroups/{{hubResourceGroupName}}/providers/Microsoft.Network/virtualNetworks/{{hubVnetName}}'
+  remoteAddressSpace: ['{{hubAddressSpace}}']
+  firewallIp: '{{hubFirewallIp}}'    // Next-hop IP for route table
+}
+
+param remoteVirtualNetworkAddressSpace = '{{hubAddressSpace}}'
+
+// ROUTE TABLE CONFIGURATION
+param routeTableName = '{{customerCode}}-rt-{{subscriptionType}}-{{environment}}-{{region}}-01'
+
+param routes = [
+  {
+    name: 'Route-to-Internet-via-Firewall'
+    properties: {
+      addressPrefix: '0.0.0.0/0'
+      nextHopType: 'VirtualAppliance'
+      nextHopIpAddress: '{{hubFirewallIp}}'
+    }
+  }
+  // Add routes to other spokes if needed for inspection
+  // {
+  //   name: 'Route-to-Spoke-Identity'
+  //   properties: {
+  //     addressPrefix: '10.1.0.0/16'
+  //     nextHopType: 'VirtualAppliance'
+  //     nextHopIpAddress: '{{hubFirewallIp}}'
+  //   }
+  // }
+]
+
+// NETWORK SECURITY GROUP RULES
+param securityRules = [
+  {
+    name: 'Allow_Inbound_Management'
+    properties: {
+      protocol: 'TCP'
+      sourcePortRange: '*'
+      destinationPortRanges: ['443', '3389', '22']
+      sourceAddressPrefixes: [
+        '{{managementIpRange}}'
+        '{{managementSpokeAddressSpace}}'
+      ]
+      destinationAddressPrefix: '{{spokeAddressSpace}}'
+      access: 'Allow'
+      priority: 1000
+      direction: 'Inbound'
+    }
+  }
+  {
+    name: 'DenyAllInbound'
+    properties: {
+      protocol: '*'
+      sourcePortRange: '*'
+      destinationPortRange: '*'
+      sourceAddressPrefix: '*'
+      destinationAddressPrefix: '*'
+      access: 'Deny'
+      priority: 4096
+      direction: 'Inbound'
+    }
+  }
+]
+
+// VNET PEERING SETTINGS
+param allowVirtualNetworkAccess = true
+param allowForwardedTraffic = true
+param pAllowGatewayTransit = false    // Spoke doesn't provide gateway
+param pUseRemoteGateways = true       // Use hub's gateway
+param doNotVerifyRemoteGateways = true
+
+// TAGS
+param tags = {
+  Environment: '{{environmentName}}'
+  CostCenter: '{{costCenter}}'
+  Owner: '{{owner}}'
+  ManagedBy: 'Bicep'
+  Workload: '{{subscriptionType}}'
+  Criticality: '{{criticality}}'
+  Compliance: '{{complianceFramework}}'
+}

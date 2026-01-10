@@ -1,0 +1,32 @@
+# Claude Code local settings (personal overrides)
+.claude/settings.local.json
+
+# Environment files
+.env
+.env.local
+*.env
+
+# Secrets and credentials
+*.pem
+*.key
+*credentials*
+*secret*
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+.terraform.lock.hcl
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Project-specific exclusions
+Architecture/
+azure-landingzone-templates/
+docs/standards/

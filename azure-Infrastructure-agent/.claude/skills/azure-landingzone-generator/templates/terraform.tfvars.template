@@ -1,0 +1,171 @@
+# ============================================================================
+# AZURE LANDING ZONE - {{subscriptionTypeName}} PARAMETERS
+# ============================================================================
+# Customer: {{customerCode}}
+# Environment: {{environment}} (d=dev, t=test, a=acceptance, p=production)
+# Region: {{region}}
+# Subscription Type: {{subscriptionType}}
+# Generated: {{timestamp}}
+# ============================================================================
+
+# BASIC CONFIGURATION
+location      = "{{azureRegion}}"
+region_code   = "{{region}}"
+environment   = "{{environment}}"
+customer_code = "{{customerCode}}"
+workload      = "{{subscriptionType}}"
+
+# VIRTUAL NETWORK SETTINGS
+vnet_settings = {
+  address_prefixes = ["{{addressSpace}}"]
+
+  subnets = [
+    {{#subnets}}
+    {
+      name                            = "{{function}}"
+      address_prefix                  = "{{addressPrefix}}"
+      {{#serviceEndpoints}}
+      service_endpoints               = [{{.}}]
+      {{/serviceEndpoints}}
+      {{#privateEndpointNetworkPolicies}}
+      private_endpoint_network_policies = "{{.}}"
+      {{/privateEndpointNetworkPolicies}}
+    }{{^last}},{{/last}}
+    {{/subnets}}
+  ]
+
+  dns_servers = [{{#dnsServers}}"{{.}}"{{^last}}, {{/last}}{{/dnsServers}}]
+}
+
+{{#isHub}}
+# VPN GATEWAY SETTINGS
+vpn_gateway_enabled = {{vpnGatewayEnabled}}
+
+vpn_gateway_settings = {
+  sku              = "VpnGw2AZ"
+  generation       = "Generation2"
+  active_active    = true
+  enable_bgp       = false
+  availability_zones = ["1", "2", "3"]
+}
+
+# EXPRESSROUTE SETTINGS
+expressroute_gateway_enabled = {{expressRouteGatewayEnabled}}
+
+expressroute_gateway_settings = {
+  sku    = "ErGw3AZ"
+  tier   = "Standard"
+  family = "MeteredData"
+  availability_zones = ["1", "2", "3"]
+}
+
+# AZURE FIREWALL SETTINGS
+azure_firewall_enabled = {{azureFirewallEnabled}}
+
+azure_firewall_settings = {
+  sku               = "Premium"
+  threat_intel_mode = "Alert"
+  availability_zones = ["1", "2", "3"]
+  enable_dns_proxy  = true
+}
+
+# FORTIGATE NVA SETTINGS
+fortigate_enabled = {{fortigateEnabled}}
+
+fortigate_settings = {
+  vm_size                 = "Standard_F4s_v2"
+  version                 = "7.4.1"
+  license_type            = "BYOL"
+  admin_username          = "azureadmin"
+  zone                    = "1"
+  accelerated_networking  = true
+  public_ip_for_management = true
+}
+{{/isHub}}
+
+{{#isSpoke}}
+# HUB CONNECTIVITY DATA
+hub_data = {
+  resource_group_name = "{{hubResourceGroupName}}"
+  vnet_name          = "{{hubVnetName}}"
+  subscription_id    = "{{hubSubscriptionId}}"
+  network_id         = "/subscriptions/{{hubSubscriptionId}}/resourceGroups/{{hubResourceGroupName}}/providers/Microsoft.Network/virtualNetworks/{{hubVnetName}}"
+  address_space      = ["{{hubAddressSpace}}"]
+  firewall_ip        = "{{hubFirewallIp}}"
+}
+
+# ROUTE TABLE CONFIGURATION
+routes = [
+  {
+    name                   = "Route-to-Internet-via-Firewall"
+    address_prefix         = "0.0.0.0/0"
+    next_hop_type          = "VirtualAppliance"
+    next_hop_ip_address    = "{{hubFirewallIp}}"
+  }
+]
+{{/isSpoke}}
+
+# NETWORK SECURITY GROUP RULES
+security_rules = [
+  {
+    name                       = "Allow_Inbound_Management"
+    priority                   = 1000
+    direction                  = "Inbound"
+    access                     = "Allow"
+    protocol                   = "Tcp"
+    source_port_range          = "*"
+    destination_port_ranges    = ["443", "3389", "22"]
+    source_address_prefixes    = [
+      "{{managementIpRange}}"
+    ]
+    destination_address_prefix = "{{addressSpace}}"
+  },
+  {
+    name                       = "DenyAllInbound"
+    priority                   = 4096
+    direction                  = "Inbound"
+    access                     = "Deny"
+    protocol                   = "*"
+    source_port_range          = "*"
+    destination_port_range     = "*"
+    source_address_prefix      = "*"
+    destination_address_prefix = "*"
+  }
+]
+
+{{#isHub}}
+# SPOKE PEERINGS (populate after spokes are deployed)
+spoke_peerings = [
+  # Example:
+  # {
+  #   name                  = "identity"
+  #   remote_vnet_id        = "/subscriptions/<sub-id>/resourceGroups/<rg>/providers/Microsoft.Network/virtualNetworks/<vnet-name>"
+  #   remote_address_space  = ["10.1.0.0/16"]
+  #   allow_gateway_transit = true
+  #   use_remote_gateways   = false
+  # }
+]
+{{/isHub}}
+
+{{#isSpoke}}
+# VNET PEERING SETTINGS
+peering_settings = {
+  allow_virtual_network_access = true
+  allow_forwarded_traffic      = true
+  allow_gateway_transit        = false
+  use_remote_gateways          = true
+}
+{{/isSpoke}}
+
+# TAGS
+tags = {
+  Environment        = "{{environmentName}}"
+  CostCenter         = "{{costCenter}}"
+  Owner              = "{{owner}}"
+  ManagedBy          = "Terraform"
+  Workload           = "{{subscriptionType}}"
+  Criticality        = "{{criticality}}"
+  Compliance         = "{{complianceFramework}}"
+  DataClassification = "Internal"
+  BackupPolicy       = "{{backupPolicy}}"
+}
